@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlashFS — Advanced Log-Structured File System Simulator</title>
+
+  <!-- Updated CSS path for Live Server -->
+  <link rel="stylesheet" href="./static/css/style.css">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+
+<div class="app-container">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div class="brand-text">
+        <h1>FlashFS</h1>
+        <span class="badge-lfs">LFS Flash Simulator</span>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+
+      <div class="nav-section-label">Core Storage</div>
+
+      <a class="nav-item active" data-screen="dashboard">
+        <span class="nav-icon">📊</span>
+        <span>Dashboard</span>
+      </a>
+
+      <a class="nav-item" data-screen="file-manager">
+        <span class="nav-icon">📁</span>
+        <span>File Manager</span>
+      </a>
+
+      <a class="nav-item" data-screen="log-explorer">
+        <span class="nav-icon">📜</span>
+        <span>Log Explorer</span>
+      </a>
+
+      <a class="nav-item" data-screen="segment-visualizer">
+        <span class="nav-icon">🧱</span>
+        <span>Segment Visualizer</span>
+      </a>
+
+      <div class="nav-section-label">Research & Labs</div>
+
+      <a class="nav-item" data-screen="workload-lab">
+        <span class="nav-icon">🧪</span>
+        <span>Workload Lab</span>
+      </a>
+
+      <a class="nav-item" data-screen="performance-analytics">
+        <span class="nav-icon">📈</span>
+        <span>Performance Analytics</span>
+      </a>
+
+      <a class="nav-item" data-screen="experiment-comparison">
+        <span class="nav-icon">⚖️</span>
+        <span>Experiment Comparison</span>
+      </a>
+
+      <a class="nav-item" data-screen="recovery-lab">
+        <span class="nav-icon">🛡️</span>
+        <span>Recovery Lab</span>
+      </a>
+
+      <div class="nav-section-label">System</div>
+
+      <a class="nav-item" data-screen="system-diagnostics">
+        <span class="nav-icon">⚙️</span>
+        <span>Database Explorer</span>
+      </a>
+
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="db-status-pill">
+        <div id="db-status-dot" class="status-dot"></div>
+        <span id="db-status-pill-text">Checking DB...</span>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- Main View -->
+  <div class="main-wrapper">
+
+    <!-- Header -->
+    <header class="top-header">
+
+      <div class="header-title-box">
+        <h2 id="screen-title-text" class="screen-title">
+          Storage Control Dashboard
+        </h2>
+      </div>
+
+      <div class="top-telemetry">
+
+        <div class="telemetry-item">
+          <span>Log Head:</span>
+          <strong id="telemetry-active-head">Seg 0 : Slot 0</strong>
+        </div>
+
+        <div class="telemetry-item">
+          <span>Occupancy:</span>
+          <strong id="telemetry-utilization">0.0%</strong>
+        </div>
+
+        <div class="telemetry-item">
+          <span>WAF:</span>
+          <strong id="telemetry-waf">1.00</strong>
+        </div>
+
+        <div class="telemetry-item">
+          <span>Ops:</span>
+          <strong id="telemetry-ops">0</strong>
+        </div>
+
+        <button id="btn-format-disk" class="btn btn-danger btn-sm">
+          Format Disk
+        </button>
+
+      </div>
+    </header>
+
+    <!-- Educational Disclaimer -->
+    <div class="academic-banner">
+
+      <span>
+        🔬 <strong>Educational Simulation Model:</strong>
+        Modelled filesystem-level write amplification.
+        Distinct from physical SSD FTL wear-leveling and raw NAND erase blocks.
+      </span>
+
+      <span>v2.0 (PostgreSQL + LFS)</span>
+
+    </div>
+
+    <!-- Screen Views -->
+    <div class="view-container">
+
+      <!-- 1. DASHBOARD -->
+      <section id="view-dashboard" class="screen-view active">
+
+        <div class="kpi-grid">
+
+          <div class="kpi-card">
+            <div class="kpi-label">Active Files</div>
+            <div id="kpi-active-files" class="kpi-value">0</div>
+            <div class="kpi-sub">Valid latest versions</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Write Amplification</div>
+            <div id="kpi-waf" class="kpi-value">1.00x</div>
+            <div id="kpi-waf-sub" class="kpi-sub highlight">
+              Overhead: 0.0%
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Logical Writes</div>
+            <div id="kpi-logical-writes" class="kpi-value">0</div>
+            <div class="kpi-sub" id="kpi-logical-bytes">
+              0 B requested
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Physical Writes</div>
+            <div id="kpi-physical-bytes" class="kpi-value">0 B</div>
+            <div class="kpi-sub" id="kpi-total-appends">
+              0 append records
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Cleaning Cycles</div>
+            <div id="kpi-cleanings" class="kpi-value">0</div>
+            <div class="kpi-sub" id="kpi-reclaimed-bytes">
+              0 B space reclaimed
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Disk Utilization</div>
+            <div id="kpi-utilization" class="kpi-value">0.0%</div>
+            <div class="kpi-sub" id="kpi-erase-events">
+              0 segment erases
+            </div>
+          </div>
+
+        </div>
+
+        <div class="charts-grid">
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                📊 Logical vs Modelled Physical Writes
+              </div>
+              <span class="badge badge-update">LFS vs In-Place</span>
+            </div>
+
+            <div class="chart-body">
+              <canvas id="chart-dashboard-writes"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                🍰 Flash Storage Occupancy
+              </div>
+              <span class="badge badge-valid">Capacity Distribution</span>
+            </div>
+
+            <div class="chart-body">
+              <canvas id="chart-dashboard-occupancy"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- 2. FILE MANAGER -->
+      <section id="view-file-manager" class="screen-view">
+
+        <div class="action-toolbar">
+
+          <div class="toolbar-left">
+            <input
+              type="text"
+              id="file-search-input"
+              class="input-text input-search"
+              placeholder="Search files by path or extension..."
+            >
+          </div>
+
+          <div class="toolbar-right">
+            <button id="btn-open-create-modal" class="btn btn-primary">
+              + Create New File
+            </button>
+          </div>
+
+        </div>
+
+        <div class="table-card">
+
+          <table class="data-table">
+
+            <thead>
+              <tr>
+                <th>File Path</th>
+                <th>Type</th>
+                <th>Current Version</th>
+                <th>Size</th>
+                <th>Physical Location</th>
+                <th>Checksum</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody id="files-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </section>
+
+      <!-- 3. LOG EXPLORER -->
+      <section id="view-log-explorer" class="screen-view">
+
+        <div class="action-toolbar">
+
+          <div class="toolbar-left">
+
+            <input
+              type="text"
+              id="log-filter-filename"
+              class="input-text"
+              placeholder="Filter by filename..."
+              style="width:180px;"
+            >
+
+            <input
+              type="number"
+              id="log-filter-segment"
+              class="input-text"
+              placeholder="Segment #"
+              style="width:100px;"
+              min="0"
+            >
+
+            <select id="log-filter-type" class="select-input">
+              <option value="">All Record Types</option>
+              <option value="CREATE">CREATE</option>
+              <option value="UPDATE">UPDATE</option>
+              <option value="DELETE">DELETE (Tombstone)</option>
+              <option value="CLEAN_COPY">CLEAN_COPY</option>
+              <option value="CHECKPOINT">CHECKPOINT</option>
+            </select>
+
+            <select id="log-filter-validity" class="select-input">
+              <option value="">All Validity</option>
+              <option value="VALID">VALID</option>
+              <option value="OBSOLETE">OBSOLETE</option>
+            </select>
+
+            <button
+              class="btn btn-secondary btn-sm"
+              onclick="App.refreshLogExplorer(1)"
+            >
+              Filter
+            </button>
+
+          </div>
+
+          <div class="toolbar-right">
+            <button
+              class="btn btn-secondary btn-sm"
+              onclick="App.refreshLogExplorer(1)"
+            >
+              ↻ Refresh Log
+            </button>
+          </div>
+
+        </div>
+
+        <div class="table-card">
+
+          <table class="data-table">
+
+            <thead>
+              <tr>
+                <th>Seq #</th>
+                <th>Record ID</th>
+                <th>Filename / Path</th>
+                <th>Ver</th>
+                <th>Type</th>
+                <th>Size</th>
+                <th>Segment:Slot</th>
+                <th>Validity & Reason</th>
+                <th>Checksum</th>
+              </tr>
+            </thead>
+
+            <tbody id="log-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+
+          </table>
+
+          <div class="pagination">
+
+            <span id="log-page-info">Page 1 of 1</span>
+
+            <div class="page-controls">
+              <button id="log-btn-prev" class="btn btn-secondary btn-sm">
+                Previous
+              </button>
+
+              <button id="log-btn-next" class="btn btn-secondary btn-sm">
+                Next
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- 4. SEGMENT VISUALIZER -->
+      <section id="view-segment-visualizer" class="screen-view">
+
+        <div class="visualizer-legend">
+
+          <span style="font-weight:700; color:var(--text-main); margin-right:8px;">
+            Legend:
+          </span>
+
+          <div class="legend-item">
+            <div class="legend-swatch"
+              style="background-color:var(--color-valid); border-color:#34d399;">
+            </div>
+            <span>Valid Live Record</span>
+          </div>
+
+          <div class="legend-item">
+            <div class="legend-swatch"
+              style="background-color:var(--color-copy); border-color:#c4b5fd;">
+            </div>
+            <span>Cleaning Relocation Copy</span>
+          </div>
+
+          <div class="legend-item">
+            <div class="legend-swatch"
+              style="background-color:var(--color-obsolete); opacity:0.6;">
+            </div>
+            <span>Obsolete / Dead Record</span>
+          </div>
+
+          <div class="legend-item">
+            <div class="legend-swatch"
+              style="background-color:#7f1d1d; border-color:#ef4444;">
+            </div>
+            <span>Tombstone (Deleted)</span>
+          </div>
+
+          <div class="legend-item">
+            <div class="legend-swatch"
+              style="background-color:var(--bg-card); border:1px dashed #64748b;">
+            </div>
+            <span>Free / Erased Slot</span>
+          </div>
+
+        </div>
+
+        <div class="action-toolbar">
+
+          <div class="toolbar-left">
+
+            <button id="btn-visualizer-step" class="btn btn-primary btn-sm">
+              Step Operation
+            </button>
+
+            <button id="btn-visualizer-autoplay" class="btn btn-secondary btn-sm">
+              Auto-Play
+            </button>
+
+          </div>
+
+          <div class="toolbar-right">
+
+            <select id="visualizer-clean-policy" class="select-input"
+              style="font-size:0.8rem; padding:4px 8px;">
+
+              <option value="GREEDY">Policy: Greedy</option>
+              <option value="FIFO">Policy: FIFO</option>
+              <option value="COST_BENEFIT">Policy: Cost-Benefit</option>
+
+            </select>
+
+            <input
+              type="number"
+              id="visualizer-clean-victim"
+              class="input-text"
+              placeholder="Auto Victim (or Seg #)"
+              style="width:140px; font-size:0.8rem; padding:4px 8px;"
+            >
+
+            <button id="btn-visualizer-clean" class="btn btn-secondary btn-sm">
+              🧹 Run Cleaner
+            </button>
+
+          </div>
+
+        </div>
+
+        <div id="segments-grid-container" class="segments-container">
+          <!-- Populated dynamically -->
+        </div>
+
+      </section>
+
+      <!-- 5. WORKLOAD LAB -->
+      <section id="view-workload-lab" class="screen-view">
+
+        <div class="chart-card" style="margin-bottom:20px;">
+
+          <div class="chart-header">
+            <div class="chart-title">
+              ⚙️ Benchmark Workload Configuration
+            </div>
+
+            <span class="badge badge-update">
+              Deterministic & Reproducible
+            </span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px;">
+
+            <div class="form-group">
+              <label>Workload Scenario</label>
+
+              <select id="workload-scenario-select" class="select-input">
+                <option value="SCENARIO_A">Scenario A: Mixed Files (Docs, Source, Media)</option>
+                <option value="SCENARIO_B">Scenario B: Software Development (Hot Code & Temp Logs)</option>
+                <option value="SCENARIO_C">Scenario C: Database Updates (High Skew & Hot Records)</option>
+                <option value="SCENARIO_D">Scenario D: Downloads & Temp Files (High Churn & Deletes)</option>
+                <option value="CUSTOM">Scenario E: Custom Workload</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Cleaning GC Policy</label>
+
+              <select id="workload-clean-policy" class="select-input">
+                <option value="GREEDY">Greedy (Lowest Live Ratio)</option>
+                <option value="FIFO">FIFO (Oldest Segment First)</option>
+                <option value="COST_BENEFIT">Cost-Benefit (Rosenblum & Ousterhout)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Deterministic Random Seed</label>
+              <input type="number" id="workload-seed" class="input-text" value="42">
+            </div>
+
+          </div>
+
+          <!-- Custom Workload -->
+          <div id="custom-workload-config"
+            style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color);">
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px;">
+
+              <div class="form-group">
+                <label>Total Operations</label>
+                <input type="number" id="custom-total-ops" class="input-text" value="50">
+              </div>
+
+              <div class="form-group">
+                <label>Initial Files</label>
+                <input type="number" id="custom-init-files" class="input-text" value="6">
+              </div>
+
+              <div class="form-group">
+                <label>Min File Size (B)</label>
+                <input type="number" id="custom-min-size" class="input-text" value="64">
+              </div>
+
+              <div class="form-group">
+                <label>Max File Size (B)</label>
+                <input type="number" id="custom-max-size" class="input-text" value="512">
+              </div>
+
+              <div class="form-group">
+                <label>Create Ratio</label>
+                <input type="number" id="custom-ratio-create" class="input-text" step="0.05" value="0.25">
+              </div>
+
+              <div class="form-group">
+                <label>Update Ratio</label>
+                <input type="number" id="custom-ratio-update" class="input-text" step="0.05" value="0.50">
+              </div>
+
+              <div class="form-group">
+                <label>Read Ratio</label>
+                <input type="number" id="custom-ratio-read" class="input-text" step="0.05" value="0.15">
+              </div>
+
+              <div class="form-group">
+                <label>Delete Ratio</label>
+                <input type="number" id="custom-ratio-delete" class="input-text" step="0.05" value="0.10">
+              </div>
+
+            </div>
+
+            <div style="margin-top:12px; display:flex; align-items:center; gap:8px;">
+
+              <input type="checkbox" id="custom-skew-hot" checked>
+
+              <label for="custom-skew-hot"
+                style="font-size:0.85rem; color:var(--text-main);">
+                Enable 80/20 Hot-Cold Data Access Skew
+              </label>
+
+            </div>
+
+          </div>
+
+          <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+            <button id="btn-run-workload" class="btn btn-primary">
+              ▶ Run Workload Benchmark
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Execution Terminal -->
+        <div class="chart-card" style="margin-bottom:20px;">
+
+          <div class="chart-header">
+            <div class="chart-title">
+              💻 Execution Terminal & Trace Output
+            </div>
+          </div>
+
+          <pre id="workload-terminal"
+            style="background:#070b14; color:#a7f3d0; font-family:var(--font-mono); font-size:0.8rem; padding:16px; border-radius:var(--radius-sm); border:1px solid var(--border-color); min-height:100px; max-height:220px; overflow-y:auto;">System ready. Select a scenario and click "Run Workload Benchmark".</pre>
+
+        </div>
+
+        <!-- Historical Runs -->
+        <div class="table-card">
+
+          <div style="padding:14px 16px; font-weight:700; border-bottom:1px solid var(--border-color); color:var(--text-main);">
+            Historical Benchmark Runs (Persisted in PostgreSQL)
+          </div>
+
+          <table class="data-table">
+
+            <thead>
+              <tr>
+                <th>Run ID</th>
+                <th>Scenario</th>
+                <th>Policy</th>
+                <th>Seed</th>
+                <th>Operations</th>
+                <th>WAF</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+
+            <tbody id="workload-runs-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </section>
+
+      <!-- 6. PERFORMANCE ANALYTICS -->
+      <section id="view-performance-analytics" class="screen-view">
+
+        <div class="charts-grid">
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                📈 Write Amplification Factor (WAF) Curve
+              </div>
+              <span class="badge badge-update">
+                Physical / Logical Ratio
+              </span>
+            </div>
+
+            <div class="chart-body">
+              <canvas id="chart-analytics-waf"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                🔄 Segment Wear / Erase Cycle Distribution
+              </div>
+              <span class="badge badge-valid">Wear Leveling</span>
+            </div>
+
+            <div class="chart-body">
+              <canvas id="chart-analytics-wear"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="chart-card">
+
+          <div class="chart-header">
+            <div class="chart-title">
+              🔬 Deep-Dive LFS Write Accounting
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; font-size:0.85rem;">
+
+            <div>
+              <span style="color:var(--text-subtle);">Direct User Appends:</span>
+              <br>
+              <strong id="analytics-log-appends" class="table-code">0 B</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">GC Cleaning Relocations:</span>
+              <br>
+              <strong id="analytics-clean-copies" class="table-code">0 B</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Total Modelled Physical Writes:</span>
+              <br>
+              <strong id="analytics-total-phys" class="table-code">0 B</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Current Write Amplification:</span>
+              <br>
+              <strong id="analytics-waf-val" style="color:var(--accent-yellow);">1.00x</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Cleaning Overhead Ratio:</span>
+              <br>
+              <strong id="analytics-overhead-pct">0.0%</strong>
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- 7. EXPERIMENT COMPARISON -->
+      <section id="view-experiment-comparison" class="screen-view">
+
+        <div class="chart-card" style="margin-bottom:20px;">
+
+          <div class="chart-header">
+            <div class="chart-title">
+              ⚖️ Multi-Experiment Benchmark Comparison
+            </div>
+
+            <span class="badge badge-update">WAF & GC Overhead</span>
+          </div>
+
+          <div class="chart-body">
+            <canvas id="chart-comparison-waf"></canvas>
+          </div>
+
+        </div>
+
+        <div class="table-card">
+
+          <table class="data-table">
+
+            <thead>
+              <tr>
+                <th>Scenario</th>
+                <th>Policy</th>
+                <th>Seed</th>
+                <th>Logical Bytes</th>
+                <th>Physical Bytes</th>
+                <th>Modelled WAF</th>
+                <th>Cleanings</th>
+              </tr>
+            </thead>
+
+            <tbody id="comparison-table-body">
+              <!-- Populated dynamically -->
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </section>
+
+      <!-- 8. RECOVERY LAB -->
+      <section id="view-recovery-lab" class="screen-view">
+
+        <div class="action-toolbar">
+          <div class="toolbar-left">
+            <button id="btn-create-checkpoint" class="btn btn-primary">
+              + Create Checkpoint Snapshot
+            </button>
+          </div>
+        </div>
+
+        <div class="chart-card" style="margin-bottom:20px;">
+
+          <div class="chart-header">
+            <div class="chart-title">
+              🛡️ Crash-Recovery Simulator
+            </div>
+
+            <span class="badge badge-update">
+              Roll-Forward Log Replay
+            </span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; align-items:center;">
+
+            <div class="form-group">
+              <label>Simulate Sudden Crash at Sequence #</label>
+              <input
+                type="number"
+                id="recovery-crash-seq"
+                class="input-text"
+                placeholder="Leave empty for latest"
+                min="1"
+              >
+            </div>
+
+            <div style="display:flex; align-items:center; gap:8px; padding-top:16px;">
+              <input type="checkbox" id="recovery-simulate-torn">
+              <label for="recovery-simulate-torn"
+                style="font-size:0.85rem; color:var(--text-main);">
+                Simulate Torn / Corrupted Write at Crash
+              </label>
+            </div>
+
+            <div style="padding-top:16px;">
+              <button id="btn-simulate-recovery" class="btn btn-danger">
+                💥 Crash & Recover
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- Recovery Report -->
+        <div id="recovery-report-panel"
+          class="chart-card"
+          style="display:none; margin-bottom:20px; border-color:var(--accent-amber);">
+
+          <div class="chart-header">
+
+            <div class="chart-title">
+              📋 Recovery Audit Report
+            </div>
+
+            <span id="rep-integrity-status" class="badge badge-valid">
+              VERIFIED
+            </span>
+
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; font-size:0.85rem; margin-bottom:12px;">
+
+            <div>
+              <span style="color:var(--text-subtle);">Checkpoint Used:</span>
+              <br>
+              <strong id="rep-checkpoint-used" class="table-code">-</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Records Replayed:</span>
+              <br>
+              <strong id="rep-replayed-count" class="table-code">0</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Torn Records Discarded:</span>
+              <br>
+              <strong id="rep-torn-count" class="table-code">0</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Files Recovered:</span>
+              <br>
+              <strong id="rep-active-recovered" class="table-code">0</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Recovery Time:</span>
+              <br>
+              <strong id="rep-duration" class="table-code">0 ms</strong>
+            </div>
+
+          </div>
+
+          <div
+            style="font-size:0.8rem; color:#a7f3d0; background:#070b14; padding:10px 12px; border-radius:var(--radius-sm); border:1px solid var(--border-color);"
+            id="rep-message">
+            Recovery complete.
+          </div>
+
+        </div>
+
+        <!-- Saved Checkpoints -->
+        <div class="chart-card">
+
+          <div class="chart-header">
+            <div class="chart-title">
+              ⏱️ Saved Checkpoints Timeline
+            </div>
+          </div>
+
+          <div id="checkpoints-timeline">
+            <!-- Populated dynamically -->
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- 9. DATABASE EXPLORER -->
+      <section id="view-system-diagnostics" class="screen-view">
+
+        <div class="action-toolbar">
+          <div class="toolbar-left">
+            <button id="btn-test-db-connection" class="btn btn-secondary btn-sm">
+              ↻ Test Connection
+            </button>
+          </div>
+        </div>
+
+        <div class="chart-card" style="margin-bottom:20px;">
+
+          <div class="chart-header">
+            <div class="chart-title">
+              🗄️ Database Connection & Diagnostics
+            </div>
+
+            <span id="diag-db-type" class="badge badge-valid">
+              POSTGRESQL
+            </span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; font-size:0.85rem;">
+
+            <div>
+              <span style="color:var(--text-subtle);">Host:</span>
+              <br>
+              <strong id="diag-host" class="table-code">-</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Port:</span>
+              <br>
+              <strong id="diag-port" class="table-code">-</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Database:</span>
+              <br>
+              <strong id="diag-database" class="table-code">-</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">User:</span>
+              <br>
+              <strong id="diag-user" class="table-code">-</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Ping Latency:</span>
+              <br>
+              <strong id="diag-latency" class="table-code">-</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Version:</span>
+              <br>
+              <strong id="diag-version" class="table-code">-</strong>
+            </div>
+
+            <div>
+              <span style="color:var(--text-subtle);">Integrity Status:</span>
+              <br>
+              <strong id="diag-status" class="table-code">-</strong>
+            </div>
+
+          </div>
+
+        </div>
+
+        <div class="chart-card">
+
+          <div class="chart-header">
+            <div class="chart-title">
+              📊 Database Table Record Counts
+            </div>
+          </div>
+
+          <div id="diag-tables-grid"
+            style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+            <!-- Populated dynamically -->
+          </div>
+
+        </div>
+
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODALS ================= -->
+
+<!-- Create File Modal -->
+<div id="modal-create-file" class="modal-overlay">
+
+  <div class="modal-dialog">
+
+    <div class="modal-header">
+      <div class="modal-title">Create New File</div>
+      <button class="modal-close">&times;</button>
+    </div>
+
+    <form id="form-create-file">
+
+      <div class="modal-body">
+
+        <div class="form-group">
+          <label for="create-file-path">
+            File Path (e.g. /docs/report.txt)
+          </label>
+
+          <input
+            type="text"
+            id="create-file-path"
+            class="input-text"
+            placeholder="/docs/readme.txt"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="create-file-type">File Type</label>
+
+          <select id="create-file-type" class="select-input">
+            <option value="txt">Plain Text (.txt)</option>
+            <option value="md">Markdown (.md)</option>
+            <option value="json">JSON (.json)</option>
+            <option value="py">Python (.py)</option>
+            <option value="bin">Binary / Log (.bin)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="create-file-content">File Content (Payload)</label>
+
+          <textarea
+            id="create-file-content"
+            class="input-text textarea-content"
+            placeholder="Enter file content to be appended to log..."
+          ></textarea>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button type="button" class="btn btn-secondary modal-cancel">
+          Cancel
+        </button>
+
+        <button type="submit" class="btn btn-primary">
+          Append & Create File
+        </button>
+
+      </div>
+
+    </form>
+
+  </div>
+
+</div>
+
+<!-- Edit File Modal -->
+<div id="modal-edit-file" class="modal-overlay">
+
+  <div class="modal-dialog">
+
+    <div class="modal-header">
+      <div class="modal-title">Edit / Update File</div>
+      <button class="modal-close">&times;</button>
+    </div>
+
+    <form id="form-edit-file">
+
+      <input type="hidden" id="edit-file-id">
+
+      <div class="modal-body">
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+
+          <strong id="edit-file-path-display" style="color:var(--accent-yellow);">
+            /path
+          </strong>
+
+          <span id="edit-file-version-display" class="badge badge-update">
+            v1
+          </span>
+
+        </div>
+
+        <div class="form-group">
+          <label for="edit-file-content">Updated Content</label>
+
+          <textarea
+            id="edit-file-content"
+            class="input-text textarea-content"
+            required
+          ></textarea>
+        </div>
+
+        <p style="font-size:0.75rem; color:var(--text-subtle);">
+          ℹ️ In LFS, clicking "Save Update" will
+          <strong>append a brand-new record</strong>
+          with an incremented version number and mark the previous record as obsolete.
+        </p>
+
+      </div>
+
+      <div class="modal-footer">
+
+        <button type="button" class="btn btn-secondary modal-cancel">
+          Cancel
+        </button>
+
+        <button type="submit" class="btn btn-primary">
+          Append Update
+        </button>
+
+      </div>
+
+    </form>
+
+  </div>
+
+</div>
+
+<!-- Version History Modal -->
+<div id="modal-version-history" class="modal-overlay">
+
+  <div class="modal-dialog">
+
+    <div class="modal-header">
+      <div class="modal-title">File Version History</div>
+      <button class="modal-close">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div id="version-history-list">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary modal-cancel">
+        Close
+      </button>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Toast Container -->
+<div id="toast-container" class="toast-container"></div>
+
+<!-- Updated JavaScript paths for Live Server -->
+<script src="./static/js/api.js"></script>
+<script src="./static/js/charts.js"></script>
+<script src="./static/js/app.js"></script>
+
+</body>
+</html>
